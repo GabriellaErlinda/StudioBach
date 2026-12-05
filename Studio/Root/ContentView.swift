@@ -37,4 +37,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+        .environmentObject(ProjectStore(persist: false))
 }

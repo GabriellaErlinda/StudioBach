@@ -3,6 +3,9 @@ import SwiftUI
 struct SongDetailView: View {
     
     let entry: Song
+    @EnvironmentObject private var store: ProjectStore
+    @State private var showAddToProject = false
+    @State private var addedProjectName: String?
     
     var body: some View {
         ZStack(alignment: .top) {
@@ -69,7 +72,7 @@ struct SongDetailView: View {
                 // }
                 
                 Button(action: {
-                    print("Button tapped!")
+                    showAddToProject = true
                 }) {
                     HStack(spacing: 10) {
                         Image(systemName: "folder.fill")
@@ -79,7 +82,7 @@ struct SongDetailView: View {
                     .frame(width: 280)
                     .foregroundStyle(.white)
                     .fontWeight(.bold)
-                    .glassEffect(.regular.interactive())
+                    .studioGlass(regular: true, interactive: true)
                     .background(Color(red: 0.050980392156862744, green: 0, blue:0.3137254901960784)
                     .clipShape(RoundedRectangle(cornerRadius: 48)))
                     .overlay(
@@ -87,11 +90,52 @@ struct SongDetailView: View {
                             .stroke(Color.white, lineWidth: 0.5)
                     )
                 }
+                creditLine
             }
+        }
+        .sheet(isPresented: $showAddToProject) {
+            AddToProjectSheet(song: entry) { name in
+                addedProjectName = name
+            }
+            .environmentObject(store)
+            .presentationDetents([.medium, .large])
+        }
+        .alert("Added to \(addedProjectName ?? "project")", isPresented: Binding(
+            get: { addedProjectName != nil },
+            set: { if !$0 { addedProjectName = nil } }
+        )) {
+            Button("OK", role: .cancel) { }
+        }
+    }
+}
+
+extension SongDetailView {
+    /// Credit for tracks that come from the search API (Jamendo, Creative Commons).
+    @ViewBuilder
+    fileprivate var creditLine: some View {
+        if entry.songId != nil {
+            VStack(spacing: 2) {
+                Text("\"\(entry.title)\" by \(entry.artist), via Jamendo")
+                    .lineLimit(1)
+                HStack(spacing: 8) {
+                    if let license = entry.licenseURL, let url = URL(string: license) {
+                        Link("Creative Commons license", destination: url)
+                    }
+                    if let url = URL(string: entry.shareURL ?? "https://www.jamendo.com") {
+                        Link("View on Jamendo", destination: url)
+                    }
+                }
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.white.opacity(0.5))
+            .tint(Color(red: 0.53, green: 0.6, blue: 0.94))
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal)
         }
     }
 }
 
 #Preview {
     SongDetailView(entry: Song(imageName: "laufey", title: "Promise", artist: "Laufey", emotion: ["Sadness", "Surprise"], emotionIcon: ["drop", "sparkles"]))
+        .environmentObject(ProjectStore(persist: false))
 }

@@ -24,13 +24,10 @@ class SnippetPlayerManager: ObservableObject {
     
     init() {
         // Configure audio session for playback
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default)
-            try session.setActive(true)
-        } catch {
-            print("Audio session error: \(error)")
-        }
+        // If this fails, playback simply stays silent and the player shows no progress.
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default)
+        try? session.setActive(true)
     }
     
     /// Play a snippet from a URL. If the same song is already playing, does nothing.
@@ -55,11 +52,10 @@ class SnippetPlayerManager: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] status in
                 if status == .readyToPlay {
-                    print("SnippetPlayerManager: readyToPlay for \(url)")
                     self?.player?.play()
                     self?.isPlaying = true
                 } else if status == .failed {
-                    print("SnippetPlayerManager: Failed to play \(url). Error: \(String(describing: playerItem.error))")
+                    self?.isPlaying = false
                 }
             }
             .store(in: &cancellables)

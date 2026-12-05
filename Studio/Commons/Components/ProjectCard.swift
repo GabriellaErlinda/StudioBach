@@ -28,7 +28,7 @@ struct ProjectCard: View {
             Spacer()
             
             // Sisi Kanan: Logika Stack Gambar (Max 3, numpuk)
-            RecentSongsStack(recentSongs: project.recentSongs)
+            RecentSongsStack(songs: project.songs, hasTakes: !project.takes.isEmpty)
             
             Image(systemName: "chevron.right")
                 .font(.system(size: 20, weight: .light))
@@ -46,35 +46,52 @@ struct ProjectCard: View {
     }
 }
 
-// --- SUBVIEW PRIVAT UNTUK LOGIKA IMAGE STACK ---
+// Overlapping album covers of the latest saved songs (max 3)
 private struct RecentSongsStack: View {
-    let recentSongs: [RecentSongModel]
-    
+    let songs: [Song]
+    let hasTakes: Bool
+
     var body: some View {
-        // HStack dengan spacing negatif agar gambar saling tumpang tindih
         HStack(spacing: -12) {
-            // Sort berdasarkan tanggal terbaru, lalu batasi hanya 3 (prefix 3)
-            ForEach(recentSongs.sorted(by: { $0.dateSaved > $1.dateSaved }).prefix(3)) { song in
-                CircularSongImage(imageName: song.imageName)
+            ForEach(Array(songs.suffix(3).reversed())) { song in
+                CircularSongImage(urlString: song.imageURL)
+            }
+            if songs.isEmpty && hasTakes {
+                CircularSongImage(urlString: nil, systemName: "waveform")
             }
         }
     }
 }
 
 private struct CircularSongImage: View {
-    let imageName: String
-    
+    let urlString: String?
+    var systemName: String = "music.note"
+
     var body: some View {
-        Image(systemName: imageName)
+        Group {
+            if let urlString, let url = URL(string: urlString) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: 40, height: 40)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Color.black, lineWidth: 2))
+    }
+
+    private var placeholder: some View {
+        Image(systemName: systemName)
             .resizable()
             .scaledToFit()
-            .padding(8)
-            .frame(width: 40, height: 40)
+            .padding(10)
+            .foregroundColor(.white.opacity(0.7))
             .background(Color.gray.opacity(0.3))
-            .clipShape(Circle())
-            .overlay(
-                Circle().stroke(Color.black, lineWidth: 2)
-            )
     }
 }
-

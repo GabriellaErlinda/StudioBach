@@ -24,6 +24,10 @@ struct RecordingSoundView: View {
     @State private var waveformPhase: Double = 0
     @State private var pulseScale: CGFloat = 1.0
     @State private var showAddFilePopup = false
+    @State private var showMicDeniedAlert = false
+    @State private var showImportError = false
+    @State private var showRecorderError = false
+    @EnvironmentObject private var store: ProjectStore
     
     // project management
     @State private var projectTitle: String = ""
@@ -100,12 +104,50 @@ struct RecordingSoundView: View {
             }
             
             if showAddFilePopup {
-                AddFilePopupView(isPresented: $showAddFilePopup)
+                AddFilePopupView(isPresented: $showAddFilePopup, onPicked: handleImportedFile)
                     .zIndex(2)
             }
         }
 //        .preferredColorScheme(.dark)
         .ignoresSafeArea(.keyboard)
+        .alert("Microphone Access Needed", isPresented: $showMicDeniedAlert) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Bach Studio needs the microphone to record your music. You can turn it on in Settings.")
+        }
+        .alert("Couldn't Start Recording", isPresented: $showRecorderError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Something stopped the microphone from starting. Close other apps that use audio and try again.")
+        }
+        .alert("Couldn't Open File", isPresented: $showImportError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("That file couldn't be read as audio. Try an MP3, M4A or WAV file.")
+        }
+    }
+
+    // MARK: - Import
+
+    private func handleImportedFile(_ url: URL) {
+        do {
+            let imported = try AudioImporter.importFile(at: url)
+            if let old = recordedAudioURL {
+                try? FileManager.default.removeItem(at: old)
+            }
+            recordedAudioURL = imported.url
+            elapsedSeconds = Int(imported.duration.rounded())
+            withAnimation(.easeInOut(duration: 0.3)) {
+                recordingState = .done
+            }
+        } catch {
+            showImportError = true
+        }
     }
     
     
@@ -375,6 +417,9 @@ struct RecordingSoundView: View {
                     .padding(.vertical, 10)
                     .background(Capsule().fill(accentBlue))
                 }
+                .simultaneousGesture(TapGesture().onEnded {
+                    store.setDraft(name: projectTitle, audioURL: recordedAudioURL, duration: Double(elapsedSeconds))
+                })
             }
             .transition(.opacity.combined(with: .move(edge: .bottom)))
         }
@@ -425,10 +470,15 @@ struct RecordingSoundView: View {
     
     // MARK: - Audio Recording
     
-    private func requestMicrophonePermission() {
-        AVAudioApplication.requestRecordPermission { granted in
-            if !granted {
-                print("Microphone permission denied")
+    private func requestMicrophonePermission(_ completion: @escaping (Bool) -> Void) {
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted:
+            completion(true)
+        case .denied:
+            completion(false)
+        default:
+            AVAudioApplication.requestRecordPermission { granted in
+                DispatchQueue.main.async { completion(granted) }
             }
         }
     }
@@ -453,7 +503,6 @@ struct RecordingSoundView: View {
             audioRecorder?.prepareToRecord()
             return fileURL
         } catch {
-            print("Failed to set up recorder: \(error)")
             return nil
         }
     }
@@ -473,18 +522,25 @@ struct RecordingSoundView: View {
     }
     
     private func startRecording() {
-        // Request mic permission first
-        requestMicrophonePermission()
-        
+        requestMicrophonePermission { granted in
+            if granted {
+                beginRecording()
+            } else {
+                showMicDeniedAlert = true
+            }
+        }
+    }
+    private func beginRecording() {
+        // Set up the recorder first so a failure doesn't leave the screen stuck in "recording".
+        guard let fileURL = setupRecorder() else {
+            showRecorderError = true
+            return
+        }
+        recordedAudioURL = fileURL
+        audioRecorder?.record()
         recordingState = .recording
         elapsedSeconds = 0
         pulseScale = 1.0
-        
-        // Set up and start real recording
-        if let fileURL = setupRecorder() {
-            recordedAudioURL = fileURL
-            audioRecorder?.record()
-        }
         
         // Start pulse animation
         withAnimation(.easeOut(duration: 1.5).repeatForever(autoreverses: false)) {
@@ -559,4 +615,5 @@ struct RecordingSoundView: View {
 
 #Preview {
     RecordingSoundView()
+        .environmentObject(ProjectStore(persist: false))
 }

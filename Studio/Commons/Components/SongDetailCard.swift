@@ -4,6 +4,7 @@ import AVFoundation
 struct SongDetailCard: View {
     
     let entry: Song
+    @StateObject private var player = SnippetPlayerManager()
     
     var body: some View {
         ZStack {
@@ -44,13 +45,14 @@ struct SongDetailCard: View {
                     title: entry.title,
                     artist: entry.artist,
                     audioURL: buildSnippetURL(),
-                    songId: entry.songId
+                    songId: entry.songId,
+                    player: player
                 )
                 .padding(.vertical, 4)
                 .padding(.horizontal, 20)
             }
             .frame(width: 280, height: 420)
-            .glassEffect(.clear, in: .rect(cornerRadius: 40))
+            .studioGlass(in: RoundedRectangle(cornerRadius: 40))
             .background(LinearGradient(colors: [Color(red: 0.050980392156862744, green: 0, blue:0.3137254901960784), Color(red: 0.050980392156862744, green: 0, blue:0.3137254901960784)], startPoint: .topLeading, endPoint: .bottomTrailing).opacity(0.1).clipShape(RoundedRectangle(cornerRadius: 40)))
         }
     }

@@ -2,11 +2,12 @@
 //  AudioSearchService.swift
 //  Studio
 //
-//  Networking layer for the StudioBach audio retrieval API.
+//  Networking layer for the Bach Studio audio retrieval API.
 //
 
 import Foundation
 import Combine
+import UniformTypeIdentifiers
 
 // model response API nyax`
 
@@ -36,6 +37,10 @@ struct SearchResult: Codable, Identifiable {
     let audioUrl: String
     let albumImageUrl: String
     let artistImageUrl: String
+    /// Optional. Creative Commons license page of the track, if the server provides it.
+    let licenseUrl: String?
+    /// Optional. Link to the track on Jamendo, if the server provides it.
+    let shareUrl: String?
     
     enum CodingKeys: String, CodingKey {
         case rank
@@ -49,6 +54,8 @@ struct SearchResult: Codable, Identifiable {
         case audioUrl = "audio_url"
         case albumImageUrl = "album_image_url"
         case artistImageUrl = "artist_image_url"
+        case licenseUrl = "license_url"
+        case shareUrl = "share_url"
     }
 }
 
@@ -87,8 +94,14 @@ class AudioSearchService: ObservableObject {
         
         // File field
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"recording.m4a\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: audio/mp4\r\n\r\n".data(using: .utf8)!)
+        // Recordings are .m4a. Imported files keep their own extension and type.
+        let ext = audioURL.pathExtension.lowercased()
+        let mimeType = (ext.isEmpty || ext == "m4a")
+            ? "audio/mp4"
+            : (UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream")
+        let fileName = "recording.\(ext.isEmpty ? "m4a" : ext)"
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
         body.append(audioData)
         body.append("\r\n".data(using: .utf8)!)
         

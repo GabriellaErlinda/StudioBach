@@ -57,7 +57,7 @@ struct SongCard: View {
                 .frame(maxWidth: .infinity)
                 .foregroundStyle(.white)
                 .fontWeight(.bold)
-                .glassEffect(.regular.interactive())
+                .studioGlass(regular: true, interactive: true)
                 .background(Color(red: 0.050980392156862744, green: 0, blue: 0.3137254901960784)
                 .clipShape(RoundedRectangle(cornerRadius: 32)))
                 .overlay(
@@ -68,7 +68,7 @@ struct SongCard: View {
                 .padding(.trailing)
             }
             .frame(width: 280, height: 373)
-            .glassEffect(.clear, in: .rect(cornerRadius: 32))
+            .studioGlass(in: RoundedRectangle(cornerRadius: 32))
             .background(LinearGradient(colors: [
                     Color("blue-ribbon-800"),
                     Color("blue-ribbon-900")],

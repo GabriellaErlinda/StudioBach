@@ -1,0 +1,66 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "display-p3:0.31290,0.33829,0.71484,1.00000",
+      "display-p3:0.15828,0.13147,0.63035,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 1
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 0.3
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "srgb:0.56471,0.54902,0.81176,1.00000",
+              "display-p3:0.81569,0.81569,0.81569,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0,
+                "y" : 1
+              },
+              "stop" : {
+                "x" : 1,
+                "y" : 0
+              }
+            }
+          },
+          "hidden" : false,
+          "image-name" : "ic_logo_studio_1024x1024_white (1).svg",
+          "name" : "ic_logo_studio_1024x1024_white (1)",
+          "position" : {
+            "scale" : 0.8,
+            "translation-in-points" : [
+              0.21140717469415904,
+              0.08550017871243654
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

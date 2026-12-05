@@ -8,12 +8,12 @@
 import SwiftUI
 
 struct MusicPlayer: View {
-    var title: String = "Midnight City"
-    var artist: String = "M83"
+    var title: String
+    var artist: String
     var audioURL: URL? = nil
     var songId: String? = nil
     
-    @StateObject private var player = SnippetPlayerManager()
+    @ObservedObject var player: SnippetPlayerManager
     
     var body: some View {
         VStack(spacing: 0) {
@@ -75,11 +75,11 @@ struct MusicPlayer: View {
                     if player.isPlaying {
                         player.togglePlayPause()
                     } else if let url = audioURL {
-                        // If player hasn't started yet, start it
-                        if player.currentSongId == nil {
-                            player.play(url: url, songId: songId)
-                        } else {
+                        // Resume if this item is loaded, otherwise start it
+                        if songId != nil && player.currentSongId == songId {
                             player.togglePlayPause()
+                        } else {
+                            player.play(url: url, songId: songId)
                         }
                     }
                 }) {
@@ -124,7 +124,7 @@ struct MusicPlayer: View {
 #Preview {
     ZStack {
         Color.black.ignoresSafeArea()
-        MusicPlayer()
+        MusicPlayer(title: "Song Title", artist: "Artist", player: SnippetPlayerManager())
             .padding()
     }
 }

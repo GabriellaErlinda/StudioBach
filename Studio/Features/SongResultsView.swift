@@ -55,7 +55,7 @@ struct SongResultsView: View {
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(.white)
                 
-                Text("Finding songs that match your melody.\nThis may take up to a minute.")
+                Text("Finding songs that match your melody.\nThis may take up to a minute.\nYour recording is sent to our server for matching.")
                     .font(.system(size: 14))
                     .foregroundStyle(.gray)
                     .multilineTextAlignment(.center)
@@ -191,8 +191,7 @@ struct SongResultsView: View {
     // API call
     private func performSearch() {
         guard let audioURL = recordedAudioURL else {
-            // Fallback to sample data if no recording (e.g. preview)
-            songs = SampleData.songs
+            errorMessage = "No recording found. Go back and record or import audio first."
             return
         }
         
@@ -236,7 +235,7 @@ struct ShowMoreCard: View {
                     .foregroundStyle(.white)
             }
             .frame(width: 280, height: 373)
-            .glassEffect(.clear, in: .rect(cornerRadius: 40))
+            .studioGlass(in: RoundedRectangle(cornerRadius: 40))
             .background(
                 RoundedRectangle(cornerRadius: 40)
                     .stroke(.white.opacity(0.2), lineWidth: 1)

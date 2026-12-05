@@ -80,7 +80,7 @@ struct LargeEmotionCard: View {
         ZStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: 24)
                 .fill(Color.clear)
-                .glassEffect(.clear, in: .rect(cornerRadius: 24))
+                .studioGlass(in: RoundedRectangle(cornerRadius: 24))
                 .background(
                     LinearGradient(
                         colors: emotion.gradientColors.map { $0.opacity(0.8) },

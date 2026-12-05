@@ -90,7 +90,7 @@ struct EmotionPickerView: View {
                                     Capsule()
                                         .fill(Color(red: 0.33, green: 0.38, blue: 0.97).opacity(0.4))
                                 )
-                                .glassEffect(.clear.interactive(), in: .capsule)
+                                .studioGlass(interactive: true)
                                 .overlay(
                                     Capsule()
                                         .stroke(Color.white.opacity(0.2), lineWidth: 1)

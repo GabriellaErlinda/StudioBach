@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct Song: Identifiable {
+struct Song: Identifiable, Codable {
     let id: String
     
     // Display fields
@@ -21,6 +21,8 @@ struct Song: Identifiable {
     let timestampStart: String?
     let timestampEnd: String?
     let audioURL: String?
+    let licenseURL: String?
+    let shareURL: String?
     
     // Convenience initializer for hardcoded preview data (backward compat)
     init(imageName: String, title: String, artist: String, emotion: [String], emotionIcon: [String]) {
@@ -40,6 +42,8 @@ struct Song: Identifiable {
         self.timestampStart = nil
         self.timestampEnd = nil
         self.audioURL = nil
+        self.licenseURL = nil
+        self.shareURL = nil
     }
     
     // Initializer from API SearchResult
@@ -60,6 +64,8 @@ struct Song: Identifiable {
         self.timestampStart = result.timestamp.start
         self.timestampEnd = result.timestamp.end
         self.audioURL = result.audioUrl
+        self.licenseURL = result.licenseUrl
+        self.shareURL = result.shareUrl
     }
     
     // Map mood strings to SF Symbol icon names
@@ -102,10 +108,4 @@ struct SampleData {
         RecordHistoryEntry(recordName: "Take 2", date: "13.04.2026", length: "01:30:05")
     ]
     
-    static let recentSongs: [RecentSongModel] = [
-        .init(imageName: "laufey", dateSaved: .init(timeIntervalSince1970: 0), emotion: .joyful),
-        .init(imageName: "taylor", dateSaved: .init(timeIntervalSince1970: 0), emotion: .sadness)
-    ]
-    
-    static let songEmotional: [SongEmotion] = [.joyful, .sadness, .nostalgic, .energetic, .calm, .unknown]
 }

@@ -4,40 +4,39 @@
 //
 //  Created by Gabriella Erlinda on 04/05/26.
 //
-
 import Foundation
 
-// 1. Buat Enum untuk daftar emosi agar rapi dan seragam (Bisa disesuaikan nanti)
-enum SongEmotion: String {
-    case joyful = "Joyful"
-    case sadness = "Sadness"
-    case nostalgic = "Nostalgic"
-    case energetic = "Energetic"
-    case calm = "Calm"
-    case unknown = "Unknown"
+/// A recording saved inside a project. The audio file lives in the store's Takes folder.
+struct ProjectTake: Identifiable, Codable, Hashable {
+    let id: UUID
+    var name: String
+    let dateRecorded: Date
+    let duration: Double
+    let fileName: String
 }
 
-struct RecentSongModel: Identifiable {
-    let id = UUID()
-    let imageName: String
-    let dateSaved: Date
-    let emotion: SongEmotion // <-- Tambahkan properti emosi di tiap lagu
-}
-
-struct ProjectCardModel: Identifiable {
-    let id = UUID()
+struct ProjectCardModel: Identifiable, Codable {
+    let id: UUID
     var title: String
-    var recentSongs: [RecentSongModel] = []
-    
-    // 2. LOGIC UTAMA: Subtitle otomatis, bukan lagi String manual
+    var createdAt: Date
+    /// Reference songs the user saved, oldest first.
+    var songs: [Song]
+    /// Recordings, oldest first.
+    var takes: [ProjectTake]
+
+    init(id: UUID = UUID(), title: String, createdAt: Date = Date(), songs: [Song] = [], takes: [ProjectTake] = []) {
+        self.id = id
+        self.title = title
+        self.createdAt = createdAt
+        self.songs = songs
+        self.takes = takes
+    }
+
+    /// Shows the first emotion of the most recently saved song.
     var subtitle: String {
-        // Cari lagu dengan tanggal paling baru
-        if let latestSong = recentSongs.sorted(by: { $0.dateSaved > $1.dateSaved }).first {
-            // Kembalikan nama emosi dari lagu terbaru tersebut
-            return latestSong.emotion.rawValue
-        } else {
-            // Jika project belum punya lagu sama sekali
-            return "Empty Project"
+        if let emotion = songs.last?.emotion.first {
+            return emotion.capitalized
         }
+        return takes.isEmpty ? "Empty Project" : "No reference songs yet"
     }
 }

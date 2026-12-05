@@ -1,8 +1,11 @@
 import SwiftUI
 
 struct ProjectListView: View {
-    @StateObject var viewModel = ProjectViewModel()
+    @EnvironmentObject var store: ProjectStore
     @State private var isPresentingRecordingView = false
+    @State private var projectToDelete: ProjectCardModel?
+    @State private var projectToRename: ProjectCardModel?
+    @State private var renameText = ""
     
     let themeColor = LinearGradient(
         gradient: Gradient(colors: [
@@ -28,13 +31,29 @@ struct ProjectListView: View {
                 .padding(.top, 30)
                 .padding(.bottom, 10)
                 
+                if store.projects.isEmpty {
+                    emptyState
+                }
                 ScrollView {
                     VStack(spacing: 15) {
-                        ForEach(viewModel.projects) { project in
+                        ForEach(store.projects) { project in
                             NavigationLink(destination: ProjectDetailView(project: project)) {
                                 ProjectCard(project: project)
                             }
                             .buttonStyle(PlainButtonStyle())
+                            .contextMenu {
+                                Button {
+                                    renameText = project.title
+                                    projectToRename = project
+                                } label: {
+                                    Label("Rename", systemImage: "pencil")
+                                }
+                                Button(role: .destructive) {
+                                    projectToDelete = project
+                                } label: {
+                                    Label("Delete Project", systemImage: "trash")
+                                }
+                            }
                         }
                     }
                     .padding(.horizontal, 20)
@@ -73,9 +92,60 @@ struct ProjectListView: View {
                     .studioNavbar()
             }
         .preferredColorScheme(.dark)
+        .alert("Rename Project", isPresented: Binding(
+            get: { projectToRename != nil },
+            set: { if !$0 { projectToRename = nil } }
+        )) {
+            TextField("Project name", text: $renameText)
+            Button("Save") {
+                if let project = projectToRename {
+                    store.renameProject(id: project.id, to: renameText)
+                }
+                projectToRename = nil
+            }
+            Button("Cancel", role: .cancel) { projectToRename = nil }
+        }
+        .confirmationDialog(
+            "Delete \"\(projectToDelete?.title ?? "project")\"?",
+            isPresented: Binding(
+                get: { projectToDelete != nil },
+                set: { if !$0 { projectToDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Project", role: .destructive) {
+                if let project = projectToDelete {
+                    withAnimation { store.deleteProject(id: project.id) }
+                }
+                projectToDelete = nil
+            }
+            Button("Cancel", role: .cancel) { projectToDelete = nil }
+        } message: {
+            Text("Its saved songs and recordings will be removed. This can't be undone.")
+        }
+    }
+}
+
+extension ProjectListView {
+    fileprivate var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "folder.badge.plus")
+                .font(.system(size: 40))
+                .foregroundColor(.white.opacity(0.5))
+            Text("No projects yet")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(.white)
+            Text("Record or import a song, then tap \"Add to Project\" on a result to start one. Press and hold a project to rename or delete it.")
+                .font(.system(size: 14))
+                .foregroundColor(.white.opacity(0.6))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+        }
+        .padding(.top, 60)
     }
 }
 
 #Preview {
     ProjectListView()
+        .environmentObject(ProjectStore(persist: false))
 }

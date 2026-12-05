@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 
 struct AddFilePopupView: View {
     @Binding var isPresented: Bool
+    /// Called with the file the user picked.
+    var onPicked: (URL) -> Void = { _ in }
     @State private var isFileImporterPresented = false
     
     var body: some View {
@@ -74,7 +76,7 @@ struct AddFilePopupView: View {
                 )
             )
             .clipShape(RoundedRectangle(cornerRadius: 32))
-            .glassEffect(.clear, in: .rect(cornerRadius: 32))
+            .studioGlass(in: RoundedRectangle(cornerRadius: 32))
             .padding(.horizontal, 32)
             .padding(.bottom, 0)
         }
@@ -83,7 +85,9 @@ struct AddFilePopupView: View {
             allowedContentTypes: [.audio],
             allowsMultipleSelection: false
         ) { result in
-            // TODO: handling file selection
+            if case .success(let urls) = result, let url = urls.first {
+                onPicked(url)
+            }
             withAnimation {
                 isPresented = false
             }

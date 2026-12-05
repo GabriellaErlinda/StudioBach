@@ -104,7 +104,7 @@ struct InfoPopUpView: View {
                 startPoint: UnitPoint(x: 0.179, y: 0.117),
                 endPoint: UnitPoint(x: 0.821, y: 0.883)
             )
-        } .glassEffect(.clear, in: .rect(cornerRadius: 24))
+        } .studioGlass(in: RoundedRectangle(cornerRadius: 24))
     }
 }
 

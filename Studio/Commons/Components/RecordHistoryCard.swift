@@ -2,19 +2,19 @@ import SwiftUI
 
 struct RecordHistoryCard: View {
     let model: RecordHistoryCardModel
+    var isPlaying: Bool = false
+    var onPlay: () -> Void = {}
     
     var body: some View {
         HStack(spacing: 16) {
             // Play Button
-            Button(action: {
-                // Play action
-            }) {
+            Button(action: onPlay) {
                 ZStack {
                     Circle()
                         .fill(Color("blue-ribbon-300").opacity(0.4)) // Lightish grey/purple circle
                         .frame(width: 44, height: 44)
                         //.glassEffect(.clear, in: .circle)
-                    Image(systemName: "play.fill")
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                         .foregroundColor(Color("blue-ribbon-200"))
                         .font(.system(size: 20))
                         
@@ -35,12 +35,12 @@ struct RecordHistoryCard: View {
             Spacer()
             
             // Download Button
-            Button(action: {
-                // Download action
-            }) {
-                Image(systemName: "square.and.arrow.down")
-                    .font(.system(size: 20, weight: .regular))
-                    .foregroundColor(.white)
+            if let fileURL = model.fileURL {
+                ShareLink(item: fileURL) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 20, weight: .regular))
+                        .foregroundColor(.white)
+                }
             }
         }
         .padding()
