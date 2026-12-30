@@ -7,9 +7,11 @@
 
 import SwiftUI
 
+/// One project: base recording player, emotion, saved songs and recording history.
 struct ProjectDetailView: View {
     @EnvironmentObject var store: ProjectStore
     @StateObject private var player = SnippetPlayerManager()
+    @Environment(\.isTabActive) private var isTabActive
 
     private let projectID: UUID
     private let fallbackProject: ProjectCardModel
@@ -47,230 +49,52 @@ struct ProjectDetailView: View {
         return project.takes.max(by: { $0.dateRecorded < $1.dateRecorded })
     }
 
-    private static let takeDateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f
-    }()
-
-    private func subtitle(for take: ProjectTake) -> String {
-        let minutes = Int(take.duration) / 60
-        let seconds = Int(take.duration) % 60
-        return "\(Self.takeDateFormatter.string(from: take.dateRecorded)) • \(minutes):\(String(format: "%02d", seconds))"
-    }
-
     var body: some View {
-        ZStack {
-            // Background
-            LinearGradient(
-                gradient: Gradient(colors: [
-                    Color("blue-ribbon-900"),
-                    Color("blue-ribbon-950"),
-                    Color("primary-950")
-                ]),
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            
-            VStack(alignment: .leading, spacing: 0) {
-                
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 32) {
-                        
-                        // Header
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("LIBRARY / \(project.title)")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(.gray)
-                            Text("Current Status")
-                                .font(.system(size: 32, weight: .bold))
-                                .foregroundColor(.white)
-                        }
-                        .padding(.horizontal)
-                        
-                        // Current Base Recording
-                        if let take = baseTake {
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack {
-                                    Text("CURRENT BASE RECORDING")
-                                        .font(.system(size: 16, weight: .bold))
-                                        .foregroundColor(.white)
-                                    Spacer()
-                                    Text(take.name)
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(Color(red: 0.2, green: 0.15, blue: 0.35))
-                                        .studioGlass()
-                                        .cornerRadius(12)
-                                }
-                                MusicPlayer(
-                                    title: take.name,
-                                    artist: subtitle(for: take),
-                                    audioURL: store.url(for: take),
-                                    songId: take.id.uuidString,
-                                    player: player
-                                )
-                                .padding(.bottom, 8)
-                            }
-                            .padding(.horizontal)
-                        }
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 28) {
+                header
 
-                        // Selected Emotion
-                        if let emotion = project.songs.last?.emotion.first {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("SELECTED EMOTION")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundColor(.white)
-                                HStack(spacing: 8) {
-                                    Image(systemName: Song.iconForMood(emotion))
-                                    Text(emotion.capitalized)
-                                        .font(.system(size: 14, weight: .semibold))
-                                }
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 20)
-                                .padding(.vertical, 12)
-                                .background(Color(red: 0.12, green: 0.09, blue: 0.22))
-                                .studioGlass()
-                                .cornerRadius(24)
-                            }
-                            .padding(.horizontal)
-                        }
-
-                        // Song References
-                        VStack (alignment: .leading, spacing: 8) {
-                            Text("SONG REFERENCES")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(.white)
-                            
-                            if project.songs.isEmpty {
-                                Text("No reference songs yet. Open a song from your search results and tap \"Add to Project\".")
-                                    .font(.system(size: 14))
-                                    .foregroundColor(.white.opacity(0.6))
-                            } else {
-                                VStack() {
-                                    ForEach(Array(project.songs.enumerated()), id: \.element.id) { index, song in
-                                        NavigationLink {
-                                            SongDetailView(entry: song)
-                                        } label: {
-                                            SavedSongCard(song: song)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .contextMenu {
-                                            Button(role: .destructive) {
-                                                songToRemove = song
-                                            } label: {
-                                                Label("Remove from Project", systemImage: "trash")
-                                            }
-                                        }
-                                        if index < project.songs.count - 1 {
-                                            Divider()
-                                                .background(Color.white.opacity(0.1))
-                                                .padding(.horizontal)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal)
-
-                        // Recording History
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("RECORDING HISTORY")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundColor(.white)
-                                Spacer()
-                                Menu {
-                                    Button(action: { sortOrder = .latest }) {
-                                        Label("Latest", systemImage: "arrow.down")
-                                    }
-                                    
-                                    Button(action: { sortOrder = .earliest }) {
-                                        Label("Earliest", systemImage: "arrow.up")
-                                    }
-                                } label: {
-                                    Image(systemName: "line.3.horizontal.decrease")
-                                        .foregroundColor(.white)
-                                        .font(.system(size: 18))
-                                }
-                                
-                            }
-                            
-                            if project.takes.isEmpty {
-                                Text("No recordings yet.")
-                                    .font(.system(size: 14))
-                                    .foregroundColor(.white.opacity(0.6))
-                            } else {
-                                VStack(spacing: 12) {
-                                    ForEach(sortedTakes) { take in
-                                        RecordHistoryCard(
-                                            model: RecordHistoryCardModel(
-                                                id: take.id,
-                                                title: take.name,
-                                                subtitle: subtitle(for: take),
-                                                fileURL: store.url(for: take)
-                                            ),
-                                            isPlaying: player.isPlaying && player.currentSongId == take.id.uuidString,
-                                            onPlay: { playTake(take) }
-                                        )
-                                        .contextMenu {
-                                            Button(role: .destructive) {
-                                                takeToDelete = take
-                                            } label: {
-                                                Label("Delete Recording", systemImage: "trash")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal)
-                    }
-                    .padding(.bottom, 20)
+                if let take = baseTake {
+                    baseRecordingSection(take)
                 }
-                
-                // Bottom Buttons
-                VStack(spacing: 12) {
-//                    Button(action: {}) {
-//                        HStack {
-//                            Image(systemName: "waveform")
-//                            Text("EDIT VISION")
-//                        }
-//                        .font(.system(size: 14, weight: .bold))
-//                        .foregroundColor(.white)
-//                        .frame(maxWidth: .infinity)
-//                        .padding()
-//                        .background(Color(red: 0.25, green: 0.25, blue: 0.45)) // Purple-ish blue
-//                        .glassEffect(.clear, in: .rect(cornerRadius: 24))
-//                        .cornerRadius(24)
-//                    }
-                    
-                    NavigationLink {
-                        RecordingNewTakeView(returnCard: project)
-                    } label: {
-                        HStack {
-                            Image(systemName: "mic.fill")
-                            Text("RECORD NEW TAKE")
-                        }
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color(red: 0.12, green: 0.09, blue: 0.22))
-                        .studioGlass(in: RoundedRectangle(cornerRadius: 24))
-                        .cornerRadius(24)
+
+                if let emotion = project.songs.last?.emotion.first {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel(title: "Selected Emotion")
+                        EmotionPill(emotion: emotion, iconName: Song.iconForMood(emotion), compact: true)
                     }
                 }
-                .padding(.horizontal, 40)
-                .padding(.bottom, 32)
-                .padding(.top, 8)
+
+                songReferencesSection
+                recordingHistorySection
             }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+        }
+        .background(StudioBackground())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            NavigationLink {
+                RecordingNewTakeView(returnCard: project)
+                    .studioNavbar()
+            } label: {
+                Label("RECORD NEW TAKE", systemImage: "mic.fill")
+                    .tracking(0.4)
+            }
+            .buttonStyle(.studioPrimary(fullWidth: false, fontSize: 15))
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .background(
+                LinearGradient(stops: [.init(color: Theme.backgroundBottom.opacity(0), location: 0),
+                                       .init(color: Theme.backgroundBottom, location: 0.45)],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            )
         }
         .onDisappear { player.pause() }
+        .onChange(of: isTabActive) { _, active in
+            if !active { player.pause() }
+        }
         .confirmationDialog(
             "Delete \"\(takeToDelete?.name ?? "recording")\"?",
             isPresented: Binding(
@@ -305,6 +129,177 @@ struct ProjectDetailView: View {
         }
     }
 
+    // MARK: - Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("LIBRARY / \(project.title.uppercased())")
+                .font(.urbanist(13, .semibold, relativeTo: .footnote))
+                .tracking(0.3)
+                .foregroundStyle(Theme.textTertiary)
+                .lineLimit(1)
+            Text("Current Status")
+                .font(.urbanist(32, .bold, relativeTo: .largeTitle))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .padding(.top, 8)
+    }
+
+    private func baseRecordingSection(_ take: ProjectTake) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                SectionLabel(title: "Current Base Recording")
+                Spacer(minLength: 8)
+                Text(take.name)
+                    .font(.urbanist(14, .semibold, relativeTo: .footnote))
+                    .foregroundStyle(Theme.accentLight)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color("blue-ribbon-950")))
+                    .overlay(Capsule().strokeBorder(Color("blue-ribbon-700").opacity(0.8), lineWidth: 1))
+            }
+            MusicPlayer(
+                audioURL: store.url(for: take),
+                songId: take.id.uuidString,
+                knownDuration: take.duration,
+                player: player
+            )
+        }
+    }
+
+    private var songReferencesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                SectionLabel(title: "Song References")
+                Spacer()
+                if !project.songs.isEmpty {
+                    Text(project.songs.count == 1 ? "1 song saved" : "\(project.songs.count) songs saved")
+                        .font(.urbanist(13, .semibold, relativeTo: .footnote))
+                        .foregroundStyle(Theme.accentText)
+                }
+            }
+
+            if project.songs.isEmpty {
+                Text("No reference songs yet. Open a song from your search results and tap \"Add to Project\".")
+                    .font(.urbanist(15, .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(project.songs.enumerated()), id: \.element.id) { index, song in
+                        NavigationLink {
+                            SongDetailView(entry: song)
+                                .studioNavbar()
+                        } label: {
+                            SavedSongCard(song: song)
+                        }
+                        .buttonStyle(.pressable)
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                songToRemove = song
+                            } label: {
+                                Label("Remove from Project", systemImage: "trash")
+                            }
+                        }
+                        if index < project.songs.count - 1 {
+                            Rectangle()
+                                .fill(Theme.stroke)
+                                .frame(height: 1)
+                                .padding(.horizontal, 16)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+                .studioCard(cornerRadius: 26)
+            }
+        }
+    }
+
+    private var recordingHistorySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Recording History")
+                    .font(.urbanist(26, .bold, relativeTo: .title))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Menu {
+                    Picker("Sort", selection: $sortOrder) {
+                        Label("Latest first", systemImage: "arrow.down").tag(SortOrder.latest)
+                        Label("Earliest first", systemImage: "arrow.up").tag(SortOrder.earliest)
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Sort recordings")
+            }
+
+            if project.takes.isEmpty {
+                Text("No recordings yet.")
+                    .font(.urbanist(15, .medium))
+                    .foregroundStyle(Theme.textSecondary)
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(sortedTakes) { take in
+                        RecordHistoryCard(
+                            model: RecordHistoryCardModel(
+                                id: take.id,
+                                title: take.name,
+                                subtitle: subtitle(for: take),
+                                fileURL: store.url(for: take)
+                            ),
+                            isPlaying: player.isPlaying && player.currentSongId == take.id.uuidString,
+                            onPlay: { playTake(take) }
+                        )
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                takeToDelete = take
+                            } label: {
+                                Label("Delete Recording", systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .none
+        f.timeStyle = .short
+        return f
+    }()
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("MMM d")
+        return f
+    }()
+
+    /// "Today • 14:22 • 0:45"
+    private func subtitle(for take: ProjectTake) -> String {
+        let calendar = Calendar.current
+        let day: String
+        if calendar.isDateInToday(take.dateRecorded) {
+            day = "Today"
+        } else if calendar.isDateInYesterday(take.dateRecorded) {
+            day = "Yesterday"
+        } else {
+            day = Self.dayFormatter.string(from: take.dateRecorded)
+        }
+        let minutes = Int(take.duration) / 60
+        let seconds = Int(take.duration) % 60
+        let length = "\(minutes):\(String(format: "%02d", seconds))"
+        return "\(day) • \(Self.timeFormatter.string(from: take.dateRecorded)) • \(length)"
+    }
+
     private func deleteTake(_ take: ProjectTake) {
         if player.currentSongId == take.id.uuidString {
             player.stop()
@@ -323,4 +318,14 @@ struct ProjectDetailView: View {
             player.play(url: store.url(for: take), songId: take.id.uuidString)
         }
     }
+}
+
+#Preview {
+    NavigationStack {
+        ProjectDetailView(project: ProjectCardModel(title: "Project 1", songs: SampleData.songs))
+            .studioNavbar()
+    }
+    .environmentObject(ProjectStore(persist: false))
+    .environmentObject(AppRouter())
+    .preferredColorScheme(.dark)
 }

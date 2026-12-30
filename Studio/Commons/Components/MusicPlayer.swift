@@ -7,124 +7,187 @@
 
 import SwiftUI
 
+/// Player card for a project's base recording: a waveform you can tap or drag to seek,
+/// play/pause and 5-second skip buttons, and the elapsed and total time.
 struct MusicPlayer: View {
-    var title: String
-    var artist: String
-    var audioURL: URL? = nil
-    var songId: String? = nil
-    
+    var audioURL: URL?
+    /// Identifies the audio in `player` so the card knows whether it is the one playing.
+    var songId: String?
+    /// Known length in seconds, shown before playback starts.
+    var knownDuration: Double = 0
+
     @ObservedObject var player: SnippetPlayerManager
-    
+
+    private var isLoaded: Bool {
+        songId != nil && player.currentSongId == songId
+    }
+
+    private var progress: Double {
+        isLoaded ? min(max(player.progress, 0), 1) : 0
+    }
+
+    private var totalTime: Double {
+        isLoaded && player.duration > 0 ? player.duration : knownDuration
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 4) {
-                Text(title)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                Text(artist)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(.white.opacity(0.6))
-                    .lineLimit(1)
+        VStack(spacing: 14) {
+            WaveformScrubber(seed: songId ?? "", progress: progress) { fraction in
+                seek(to: fraction)
             }
-            
-            // Progress Bar
-            VStack() {
-                Slider(value: Binding(
-                    get: { player.progress },
-                    set: { newValue in
-                        player.seek(to: newValue)
-                    }
-                ), in: 0...1)
-                .tint(Color(red: 0.529, green: 0.6, blue: 0.937))
-                .scaleEffect(x: 1, y: 0.8)
-                .overlay(
-                    GeometryReader { geometry in
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onEnded { value in
-                                        let percentage = min(max(0, value.location.x / geometry.size.width), 1)
-                                        player.seek(to: percentage)
-                                    }
-                            )
-                    }
-                )
-                
-                HStack {
-                    Text(player.formatTime(player.currentTime))
-                    Spacer()
-                    Text(player.formatTime(player.duration))
-                }
-                .font(.system(size: 14, weight: .bold))
-                .foregroundColor(.white.opacity(0.6))
-                .offset(y: -8)
-            }
-            
-            // Playback Controls
-            HStack(spacing: 40) {
-                Button(action: {
-                    player.skipBackward()
-                }) {
-                    Image(systemName: "backward.fill")
-                        .font(.system(size: 18))
-                }
-                
-                Button(action: {
-                    if player.isPlaying {
-                        player.togglePlayPause()
-                    } else if let url = audioURL {
-                        // Resume if this item is loaded, otherwise start it
-                        if songId != nil && player.currentSongId == songId {
-                            player.togglePlayPause()
-                        } else {
-                            player.play(url: url, songId: songId)
-                        }
-                    }
-                }) {
-                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 40))
-                }
-                
-                Button(action: {
-                    player.skipForward()
-                }) {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 18))
-                }
-            }
-            .foregroundColor(.white)
-            .offset(y: -10)
-        }
-        .padding(.horizontal, 15)
-        .padding(.top, 15)
-        .padding(.bottom, 5)
-        .background(
-            LinearGradient(
-                gradient: Gradient(colors: [
-                    Color("blue-ribbon-800"),
-                    Color("blue-ribbon-950")
-                ]),
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+            .frame(height: 76)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color("blue-ribbon-800"), Color("blue-ribbon-950")],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
             )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 32)
-                .stroke(Color.white, lineWidth: 1)
-        )
-        //.glassEffect(.clear, in: .rect(cornerRadius: 24))
-        .cornerRadius(32)
-        .shadow(color: Color.purple.opacity(0.15), radius: 20, x: 0, y: 10)
-        .onDisappear { player.pause() }
+
+            HStack(spacing: 18) {
+                Button(action: togglePlay) {
+                    Image(systemName: isLoaded && player.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Color.black)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Color.white))
+                }
+                .accessibilityLabel(isLoaded && player.isPlaying ? "Pause" : "Play")
+
+                Button {
+                    player.skipBackward()
+                } label: {
+                    Image(systemName: "gobackward.5")
+                        .font(.system(size: 20, weight: .semibold))
+                        .frame(width: 36, height: 44)
+                }
+                .disabled(!isLoaded)
+                .accessibilityLabel("Back 5 seconds")
+
+                Button {
+                    player.skipForward()
+                } label: {
+                    Image(systemName: "goforward.5")
+                        .font(.system(size: 20, weight: .semibold))
+                        .frame(width: 36, height: 44)
+                }
+                .disabled(!isLoaded)
+                .accessibilityLabel("Forward 5 seconds")
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 0) {
+                    Text(player.formatTime(isLoaded ? player.currentTime : 0))
+                        .foregroundStyle(.white)
+                    Text(" / \(player.formatTime(totalTime))")
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                .font(.urbanist(15, .semibold, relativeTo: .subheadline).monospacedDigit())
+                .accessibilityElement(children: .combine)
+            }
+            .foregroundStyle(.white)
+            .buttonStyle(.pressable)
+        }
+        .padding(12)
+        .studioCard(cornerRadius: 30)
+    }
+
+    private func togglePlay() {
+        if isLoaded {
+            player.togglePlayPause()
+        } else if let url = audioURL {
+            player.play(url: url, songId: songId)
+        }
+    }
+
+    private func seek(to fraction: Double) {
+        if isLoaded {
+            player.seek(to: fraction)
+        } else if let url = audioURL {
+            player.play(url: url, songId: songId)
+        }
+    }
+}
+
+/// Decorative waveform. Bars left of the playhead are highlighted.
+/// The shape comes from `seed`, so each recording always looks the same.
+private struct WaveformScrubber: View {
+    let seed: String
+    let progress: Double
+    let onSeek: (Double) -> Void
+
+    private static let barCount = 36
+
+    private var heights: [CGFloat] {
+        // FNV-1a hash of the seed: stable across launches, unlike `hashValue`.
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in seed.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3
+        }
+        return (0..<Self.barCount).map { _ in
+            hash = hash &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return 0.2 + CGFloat(hash >> 40) / CGFloat(1 << 24) * 0.8
+        }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let heights = heights
+            let width = proxy.size.width
+            ZStack(alignment: .leading) {
+                HStack(alignment: .center, spacing: 0) {
+                    ForEach(0..<Self.barCount, id: \.self) { index in
+                        let played = Double(index) / Double(Self.barCount) < progress
+                        Capsule()
+                            .fill(played ? Theme.accentLight : Color.white.opacity(0.55))
+                            .frame(width: 3, height: max(6, proxy.size.height * 0.85 * heights[index]))
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+
+                // Playhead
+                VStack(spacing: 0) {
+                    Image(systemName: "triangle.fill")
+                        .font(.system(size: 8))
+                        .rotationEffect(.degrees(180))
+                        .foregroundStyle(Color("blue-ribbon-300"))
+                    Rectangle()
+                        .fill(Color("blue-ribbon-300"))
+                        .frame(width: 1.5)
+                }
+                .offset(x: max(0, min(width, width * progress)) - 4)
+                .frame(width: 8)
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onEnded { value in
+                        onSeek(min(max(0, value.location.x / max(width, 1)), 1))
+                    }
+            )
+            .animation(.linear(duration: 0.25), value: progress)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Playback position")
+        .accessibilityValue("\(Int(progress * 100)) percent")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: onSeek(min(1, progress + 0.1))
+            case .decrement: onSeek(max(0, progress - 0.1))
+            @unknown default: break
+            }
+        }
     }
 }
 
 #Preview {
-    ZStack {
-        Color.black.ignoresSafeArea()
-        MusicPlayer(title: "Song Title", artist: "Artist", player: SnippetPlayerManager())
-            .padding()
-    }
+    MusicPlayer(audioURL: nil, songId: "take-1", knownDuration: 95, player: SnippetPlayerManager())
+        .padding()
+        .background(StudioBackground())
 }
