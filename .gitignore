@@ -4,3 +4,7 @@ xcuserdata/
 .swiftpm/
 .build/
 DerivedData/
+
+# Secrets and private config (never commit these)
+Secrets.xcconfig
+GoogleService-Info.plist
