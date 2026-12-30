@@ -1,74 +1,85 @@
 import SwiftUI
-import AVFoundation
 
+/// Top card on the song detail screen: artwork, title, artist and a preview play button.
 struct SongDetailCard: View {
-    
     let entry: Song
     @StateObject private var player = SnippetPlayerManager()
-    
+    @Environment(\.isTabActive) private var isTabActive
+
     var body: some View {
-        ZStack {
-            VStack(spacing: 2) {
-                // Album image: remote or local
-                if let urlStr = entry.imageURL, let url = URL(string: urlStr) {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        case .failure:
-                            imagePlaceholder
-                        case .empty:
-                            ProgressView()
-                                .frame(width: 192, height: 192)
-                        @unknown default:
-                            imagePlaceholder
-                        }
-                    }
-                    .frame(width: 192, height: 192)
-                    .clipShape(Circle())
-                    .padding(.bottom)
-                } else {
-                    Image(entry.imageName)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .font(.system(size: 100))
-                        .frame(width: 192, height: 192, alignment: .center)
-                        .clipShape(Circle())
-                        .padding(.bottom)
-                        .scaledToFill()
-                }
-                
-                // Build snippet URL for playback
-                MusicPlayer(
-                    title: entry.title,
-                    artist: entry.artist,
-                    audioURL: buildSnippetURL(),
-                    songId: entry.songId,
-                    player: player
-                )
-                .padding(.vertical, 4)
-                .padding(.horizontal, 20)
+        VStack(spacing: 0) {
+            SongArtwork(song: entry, size: 200)
+                .padding(.top, 20)
+
+            VStack(spacing: 6) {
+                Text(entry.title)
+                    .font(.urbanist(26, .bold, relativeTo: .title2))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                Text(entry.artist)
+                    .font(.urbanist(17, .medium))
+                    .foregroundStyle(Theme.accentText)
+                    .lineLimit(1)
             }
-            .frame(width: 280, height: 420)
-            .studioGlass(in: RoundedRectangle(cornerRadius: 40))
-            .background(LinearGradient(colors: [Color(red: 0.050980392156862744, green: 0, blue:0.3137254901960784), Color(red: 0.050980392156862744, green: 0, blue:0.3137254901960784)], startPoint: .topLeading, endPoint: .bottomTrailing).opacity(0.1).clipShape(RoundedRectangle(cornerRadius: 40)))
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .accessibilityElement(children: .combine)
+
+            if let url = snippetURL {
+                previewButton(url: url)
+                    .padding(.top, 18)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 20)
+        .frame(maxWidth: 320)
+        .studioCard(cornerRadius: 36)
+        .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
+        .onDisappear { player.stop() }
+        .onChange(of: isTabActive) { _, active in
+            if !active { player.pause() }
         }
     }
-    
-    private var imagePlaceholder: some View {
-        ZStack {
-            Circle()
-                .fill(Color(red: 0.15, green: 0.12, blue: 0.25))
-            Image(systemName: "music.note")
-                .font(.system(size: 50))
-                .foregroundStyle(.white.opacity(0.4))
-        }
-        .frame(width: 192, height: 192)
+
+    private var isThisPlaying: Bool {
+        player.isPlaying && player.currentSongId == entry.songId
     }
-    
-    private func buildSnippetURL() -> URL? {
+
+    private func previewButton(url: URL) -> some View {
+        VStack(spacing: 10) {
+            Button {
+                if isThisPlaying {
+                    player.pause()
+                } else if player.currentSongId == entry.songId, player.duration > 0 {
+                    player.togglePlayPause()
+                } else {
+                    player.play(url: url, songId: entry.songId)
+                }
+            } label: {
+                Label(isThisPlaying ? "Pause Preview" : "Play Preview",
+                      systemImage: isThisPlaying ? "pause.fill" : "play.fill")
+            }
+            .buttonStyle(.studioPrimary(fullWidth: true))
+
+            if player.currentSongId == entry.songId, player.duration > 0 {
+                HStack(spacing: 10) {
+                    Text(player.formatTime(player.currentTime))
+                    ProgressView(value: min(max(player.progress, 0), 1))
+                        .tint(Theme.accentText)
+                    Text(player.formatTime(player.duration))
+                }
+                .font(.urbanist(12, .semibold, relativeTo: .caption).monospacedDigit())
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityElement(children: .combine)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: player.duration > 0)
+    }
+
+    private var snippetURL: URL? {
         guard let songId = entry.songId,
               let start = entry.timestampStart,
               let end = entry.timestampEnd else {
@@ -79,5 +90,7 @@ struct SongDetailCard: View {
 }
 
 #Preview {
-    SongDetailCard(entry: Song(imageName: "laufey", title: "Promise", artist: "Laufey", emotion: ["Sadness", "Surprise"], emotionIcon: ["drop", "sparkles"]))
+    SongDetailCard(entry: SampleData.songs[0])
+        .padding()
+        .background(StudioBackground())
 }

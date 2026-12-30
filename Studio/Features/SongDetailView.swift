@@ -1,98 +1,65 @@
 import SwiftUI
 
+/// Details of one matched song: preview, emotions, chords and "Add to Project".
 struct SongDetailView: View {
-    
     let entry: Song
     @EnvironmentObject private var store: ProjectStore
     @State private var showAddToProject = false
     @State private var addedProjectName: String?
-    
+
+    /// The API can return many moods. Two fit on one row.
+    private var visibleEmotions: [(name: String, icon: String)] {
+        entry.emotion.prefix(2).enumerated().map { index, name in
+            let icon = index < entry.emotionIcon.count ? entry.emotionIcon[index] : Song.iconForMood(name)
+            return (name, icon)
+        }
+    }
+
     var body: some View {
-        ZStack(alignment: .top) {
-            LinearGradient(
-                gradient: Gradient(colors: [
-                    Color("blue-ribbon-900"),
-                    Color("blue-ribbon-950"),
-                    Color("primary-950")
-                ]),
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            
-            VStack(alignment: .leading, spacing: 20) {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 28) {
                 SongDetailCard(entry: entry)
-                    .padding(.vertical, 32)
-                
-                // Emotion / Moods section
-                if !entry.emotion.isEmpty {
-                    VStack(alignment: .leading) {
-                        Text("EMOTION")
-                            .foregroundStyle(.white)
-                            .fontWeight(.bold)
-                        
-                        HStack(spacing: 8) {
-                            // Use .prefix(2) and Array() to keep it stable
-                            let limitedEmotions = Array(entry.emotion.prefix(2))
-                            
-                            ForEach(limitedEmotions.indices, id: \.self) { index in
-                                let iconName = index < entry.emotionIcon.count ? entry.emotionIcon[index] : "music.note"
-                                EmotionPill(emotion: limitedEmotions[index], iconName: iconName)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
+
+                if !visibleEmotions.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel(title: "Emotion")
+                        HStack(spacing: 10) {
+                            ForEach(visibleEmotions.indices, id: \.self) { index in
+                                EmotionPill(emotion: visibleEmotions[index].name, iconName: visibleEmotions[index].icon)
                             }
                         }
                     }
                 }
-                
-                // Chords section (only show if chords exist)
+
                 if !entry.chords.isEmpty {
-                    VStack(alignment: .leading) {
-                        Text("MATCHING CHORDS")
-                            .foregroundStyle(.white)
-                            .fontWeight(.bold)
-                        
-                        HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel(title: "Matching Chords", color: Theme.textTertiary)
+                        HStack(spacing: 10) {
                             ForEach(entry.chords.indices, id: \.self) { index in
-                                ChordCard(chord: entry.chords[index], chordImage: entry.chordImage[index])
+                                ChordCard(
+                                    chord: entry.chords[index],
+                                    chordImage: index < entry.chordImage.count ? entry.chordImage[index] : "chord"
+                                )
                             }
                         }
                     }
                 }
-                
-                // Score badge (nanti aja)
-                // if let score = entry.score {
-                //     VStack(alignment: .leading) {
-                //         Text("MATCH CONFIDENCE")
-                //             .foregroundStyle(.white)
-                //             .fontWeight(.bold)
-                        
-                //         Text(String(format: "%.0f%%", score * 100))
-                //             .font(.system(size: 28, weight: .bold, design: .monospaced))
-                //             .foregroundStyle(Color(red: 0.53, green: 0.6, blue: 0.94))
-                //     }
-                // }
-                
-                Button(action: {
+
+                Button {
                     showAddToProject = true
-                }) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "folder.fill")
-                        Text("Add to Project")
-                    }
-                    .padding()
-                    .frame(width: 280)
-                    .foregroundStyle(.white)
-                    .fontWeight(.bold)
-                    .studioGlass(regular: true, interactive: true)
-                    .background(Color(red: 0.050980392156862744, green: 0, blue:0.3137254901960784)
-                    .clipShape(RoundedRectangle(cornerRadius: 48)))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 48)
-                            .stroke(Color.white, lineWidth: 0.5)
-                    )
+                } label: {
+                    Label("Add to Project", systemImage: "folder.fill")
                 }
+                .buttonStyle(.studioPrimary(fullWidth: true))
+
                 creditLine
             }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
+        .background(StudioBackground())
         .sheet(isPresented: $showAddToProject) {
             AddToProjectSheet(song: entry) { name in
                 addedProjectName = name
@@ -114,10 +81,11 @@ extension SongDetailView {
     @ViewBuilder
     fileprivate var creditLine: some View {
         if entry.songId != nil {
-            VStack(spacing: 2) {
+            VStack(spacing: 6) {
                 Text("\"\(entry.title)\" by \(entry.artist), via Jamendo")
-                    .lineLimit(1)
-                HStack(spacing: 8) {
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 16) {
                     if let license = entry.licenseURL, let url = URL(string: license) {
                         Link("Creative Commons license", destination: url)
                     }
@@ -125,17 +93,21 @@ extension SongDetailView {
                         Link("View on Jamendo", destination: url)
                     }
                 }
+                .foregroundStyle(Theme.accentText)
             }
-            .font(.system(size: 11))
-            .foregroundStyle(.white.opacity(0.5))
-            .tint(Color(red: 0.53, green: 0.6, blue: 0.94))
+            .font(.urbanist(13, .medium, relativeTo: .footnote))
+            .foregroundStyle(Theme.textTertiary)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal)
         }
     }
 }
 
 #Preview {
-    SongDetailView(entry: Song(imageName: "laufey", title: "Promise", artist: "Laufey", emotion: ["Sadness", "Surprise"], emotionIcon: ["drop", "sparkles"]))
-        .environmentObject(ProjectStore(persist: false))
+    NavigationStack {
+        SongDetailView(entry: SampleData.songs[0])
+            .studioNavbar()
+    }
+    .environmentObject(ProjectStore(persist: false))
+    .environmentObject(AppRouter())
+    .preferredColorScheme(.dark)
 }

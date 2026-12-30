@@ -71,13 +71,15 @@ struct Song: Identifiable, Codable {
     // Map mood strings to SF Symbol icon names
     static func iconForMood(_ mood: String) -> String {
         switch mood.lowercased() {
-        case "happy", "joyful":         return "sun.max"
+        case "happy", "happiness", "joyful": return "sun.max"
         case "sad", "sadness":          return "drop"
         case "calm", "relaxing":        return "leaf"
         case "energetic":               return "bolt"
         case "nostalgic":               return "clock"
         case "angry", "anger":          return "flame"
         case "surprise":                return "sparkles"
+        case "fear":                    return "eye"
+        case "disgust":                 return "hand.raised"
         case "film":                    return "film"
         case "nature":                  return "tree"
         case "warm":                    return "sun.haze"
