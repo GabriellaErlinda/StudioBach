@@ -7,104 +7,154 @@
 
 import SwiftUI
 
+/// Lets the user pick up to three emotions from a vertical card stack.
+/// Swipe up or down (or tap a dimmed card) to move; tap the focused card to select it.
 struct EmotionPickerView: View {
     let recordedAudioURL: URL?
-    
-    @State private var selectedIndex = 1
+
+    @State private var focusedIndex = 1
     @State private var selectedEmotionIDs: Set<Int> = []
-    let emotions = EmotionModel.all
-    
+    @State private var dragOffset: CGFloat = 0
+
+    private let emotions = EmotionModel.all
+    private let maxSelection = 3
+
     var body: some View {
-        ZStack {
-            // Background
-            Color(red: 0.07, green: 0.07, blue: 0.07)
-                .ignoresSafeArea()
-            
-            VStack(spacing: 0) {
-                // Content
-                VStack(alignment: .leading, spacing: 0) {
-                    // Header Texts
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Current State")
-                            .font(.custom("Urbanist", size: 24).weight(.semibold))
-                            .foregroundColor(Color(red: 0.89, green: 0.89, blue: 0.89))
-                        
-                        Text("Select the term that best describes your\nprimary emotion right now. \n\(selectedEmotionIDs.count)/3 selected")
-                            .font(.custom("Urbanist", size: 16).weight(.medium))
-                            .lineSpacing(6)
-                            .foregroundColor(Color(red: 0.89, green: 0.89, blue: 0.89))
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 40)
-                    .padding(.bottom, 40)
-                    
-                    // Emotion Picker (Card Stack)
-                    ZStack {
-                        ForEach(0..<emotions.count, id: \.self) { index in
-                            let distance = index - selectedIndex
-                            let isSelected = distance == 0
-                            
-                            if abs(distance) <= 1 { // Show only adjacent cards to mimic the design
-                                LargeEmotionCard(
-                                    emotion: emotions[index],
-                                    isActive: isSelected,
-                                    isMarked: selectedEmotionIDs.contains(index),
-                                    onToggle: {
-                                        if selectedEmotionIDs.contains(index) {
-                                            selectedEmotionIDs.remove(index)
-                                        } else if selectedEmotionIDs.count < 3 {
-                                            selectedEmotionIDs.insert(index)
-                                        }
-                                    }
-                                )
-                                .padding(.horizontal, isSelected ? 24 : 60)
-                                .scaleEffect(isSelected ? 1.0 : 0.85)
-                                .opacity(isSelected ? 1.0 : 0.4)
-                                .blur(radius: isSelected ? 0 : 2)
-                                .offset(y: CGFloat(distance * 110))
-                                .zIndex(isSelected ? 1 : 0)
-                                .onTapGesture {
-                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                                        selectedIndex = index
-                                    }
-                                }
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+
+            Spacer(minLength: 24)
+
+            cardStack
+                .frame(maxWidth: .infinity)
+                .frame(height: 300)
+
+            Spacer(minLength: 24)
+
+            NavigationLink {
+                SongResultsView(recordedAudioURL: recordedAudioURL)
+                    .studioNavbar()
+            } label: {
+                Text("Continue")
+                    .padding(.horizontal, 20)
+            }
+            .buttonStyle(SecondaryButtonStyle(fontSize: 18))
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 32)
+        }
+        .background(StudioBackground())
+        .sensoryFeedback(.selection, trigger: focusedIndex)
+        .sensoryFeedback(.impact(weight: .light), trigger: selectedEmotionIDs)
+    }
+
+    // MARK: - Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Current State")
+                .font(.urbanist(28, .semibold, relativeTo: .largeTitle))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+
+            Text("Select the term that best describes your primary emotion right now.")
+                .font(.urbanist(16, .medium))
+                .foregroundStyle(Color.white.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("\(selectedEmotionIDs.count)/\(maxSelection) selected")
+                .font(.urbanist(15, .medium))
+                .foregroundStyle(Theme.textTertiary)
+                .contentTransition(.numericText())
+        }
+    }
+
+    private var cardStack: some View {
+        GeometryReader { proxy in
+            let activeWidth = min(proxy.size.width - 48, 360)
+            ZStack {
+                ForEach(emotions.indices, id: \.self) { index in
+                    let distance = index - focusedIndex
+                    if abs(distance) <= 1 {
+                        let isActive = distance == 0
+                        LargeEmotionCard(
+                            emotion: emotions[index],
+                            isActive: isActive,
+                            isMarked: selectedEmotionIDs.contains(index),
+                            onToggle: { toggle(index) }
+                        )
+                        .frame(width: isActive ? activeWidth : activeWidth * 0.7,
+                               height: isActive ? 172 : 130)
+                        .offset(y: isActive ? dragOffset * 0.4 : CGFloat(distance) * 62)
+                        .opacity(isActive ? 1 : 0.75)
+                        .zIndex(isActive ? 1 : 0)
+                        .onTapGesture {
+                            if isActive {
+                                toggle(index)
+                            } else {
+                                focus(index)
                             }
                         }
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
-                    .frame(height: 320)
-                    
-                    Spacer()
-                    
-                    // Continue Button
-                    HStack {
-                        Spacer()
-                        NavigationLink {
-                            SongResultsView(recordedAudioURL: recordedAudioURL).studioNavbar()
-                        } label: {
-                            Text("Continue")
-                                .font(.custom("SF Pro", size: 17).weight(.medium))
-                                .foregroundColor(.white)
-                                .padding(.vertical, 16)
-                                .padding(.horizontal, 40)
-                                .background(
-                                    Capsule()
-                                        .fill(Color(red: 0.33, green: 0.38, blue: 0.97).opacity(0.4))
-                                )
-                                .studioGlass(interactive: true)
-                                .overlay(
-                                    Capsule()
-                                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
-                                )
-                        }
-                        Spacer()
-                    }
-                    .padding(.bottom, 40)
                 }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 12)
+                    .onChanged { value in dragOffset = value.translation.height }
+                    .onEnded { value in
+                        let distance = value.predictedEndTranslation.height
+                        if distance < -60 {
+                            focus(focusedIndex + 1)
+                        } else if distance > 60 {
+                            focus(focusedIndex - 1)
+                        }
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { dragOffset = 0 }
+                    }
+            )
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Emotion")
+        .accessibilityValue("\(emotions[focusedIndex].name), \(selectedEmotionIDs.contains(focusedIndex) ? "selected" : "not selected")")
+        .accessibilityHint("Swipe up or down to change. Double tap to select.")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: focus(focusedIndex + 1)
+            case .decrement: focus(focusedIndex - 1)
+            @unknown default: break
+            }
+        }
+        .accessibilityAction { toggle(focusedIndex) }
+    }
+
+    // MARK: - Actions
+
+    private func focus(_ index: Int) {
+        guard emotions.indices.contains(index) else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+            focusedIndex = index
+        }
+    }
+
+    private func toggle(_ index: Int) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            if selectedEmotionIDs.contains(index) {
+                selectedEmotionIDs.remove(index)
+            } else if selectedEmotionIDs.count < maxSelection {
+                selectedEmotionIDs.insert(index)
             }
         }
     }
 }
 
 #Preview {
-    EmotionPickerView(recordedAudioURL: nil)
+    NavigationStack {
+        EmotionPickerView(recordedAudioURL: nil)
+            .studioNavbar()
+    }
+    .environmentObject(AppRouter())
+    .preferredColorScheme(.dark)
 }

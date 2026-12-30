@@ -70,81 +70,96 @@ struct EmotionModel: Identifiable {
     ]
 }
 
+/// One card in the emotion picker stack.
+/// The focused card is large with the accent gradient; the cards above and below it are dimmed.
 struct LargeEmotionCard: View {
     let emotion: EmotionModel
     let isActive: Bool
     var isMarked: Bool = false
     var onToggle: () -> Void = {}
 
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 24, style: .continuous)
+    }
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            RoundedRectangle(cornerRadius: 24)
-                .fill(Color.clear)
-                .studioGlass(in: RoundedRectangle(cornerRadius: 24))
-                .background(
-                    LinearGradient(
-                        colors: emotion.gradientColors.map { $0.opacity(0.8) },
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
-                )
+            background
 
-            // Subtle inner highlight at top-left
-            RoundedRectangle(cornerRadius: 24)
-                .fill(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.12), Color.clear],
-                        startPoint: .topLeading,
-                        endPoint: .center
-                    )
-                )
-
-            // Card content
-            VStack(spacing: 0) {
-                Spacer()
-
-                Text(emotion.name)
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.white)
-
-                Spacer().frame(height: 18)
-
-                Image(systemName: emotion.icon)
-                    .font(.system(size: 64, weight: .regular))
-                    .foregroundStyle(.white)
-                    .shadow(color: .white.opacity(0.3), radius: 10, x: 0, y: 4)
-
-                Spacer()
-            }
-            .frame(maxWidth: .infinity)
-
-            // Selection dot indicator — top right
-            Button(action: onToggle) {
-                ZStack {
-                    Circle()
-                        .fill(isMarked ? Color.blue : Color.white.opacity(0.15))
-                        .overlay(
-                            Circle().stroke(isMarked ? Color.clear : Color.white.opacity(0.4), lineWidth: 1)
-                        )
-                    
-                    if isMarked {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(.white)
-                    }
+            if isActive {
+                VStack(spacing: 14) {
+                    Text(emotion.name)
+                        .font(.urbanist(26, .bold, relativeTo: .title2))
+                        .foregroundStyle(.white)
+                    Image(systemName: emotion.icon)
+                        .font(.system(size: 52, weight: .regular))
+                        .foregroundStyle(.white)
                 }
-                .frame(width: 24, height: 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // Name at the top and icon at the bottom, so whichever edge peeks out
+                // from behind the focused card still shows something.
+                VStack(spacing: 0) {
+                    Text(emotion.name)
+                        .font(.urbanist(18, .bold, relativeTo: .headline))
+                        .foregroundStyle(Color.white.opacity(0.5))
+                    Spacer(minLength: 0)
+                    Image(systemName: emotion.icon)
+                        .font(.system(size: 28, weight: .regular))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .buttonStyle(PlainButtonStyle())
-            .padding(18)
+
+            if isActive {
+                Button(action: onToggle) {
+                    ZStack {
+                        Circle()
+                            .fill(isMarked ? Color.white : Color.white.opacity(0.7))
+                        if isMarked {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(Color("blue-ribbon-600"))
+                        }
+                    }
+                    .frame(width: 24, height: 24)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(8)
+                .accessibilityHidden(true)
+            }
         }
-        .frame(width: isActive ? 342 : 237, height: isActive ? 172 : 106)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(isActive ? Color.white.opacity(0.2) : Theme.stroke, lineWidth: 1))
+        .shadow(color: isActive ? Color("blue-ribbon-600").opacity(0.45) : .clear, radius: 24, y: 10)
+    }
+
+    @ViewBuilder
+    private var background: some View {
+        if isActive {
+            shape.fill(
+                LinearGradient(
+                    colors: [Color("blue-ribbon-400"), Color("blue-ribbon-600"), Color("blue-ribbon-700")],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+        } else {
+            shape.fill(Theme.surface)
+        }
     }
 }
 
 #Preview {
-    LargeEmotionCard(emotion: EmotionModel.all[1], isActive: true)
-        .padding()
-        .background(Color.black)
+    VStack(spacing: 20) {
+        LargeEmotionCard(emotion: EmotionModel.all[4], isActive: true, isMarked: true)
+            .frame(width: 342, height: 172)
+        LargeEmotionCard(emotion: EmotionModel.all[3], isActive: false)
+            .frame(width: 260, height: 120)
+    }
+    .padding()
+    .background(Color.black)
 }
