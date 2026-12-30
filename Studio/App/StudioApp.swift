@@ -18,8 +18,17 @@ struct StudioApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if let screen = ProcessInfo.processInfo.environment["BACH_DEBUG_SCREEN"] {
+                DebugScreenView(screen: screen)
+            } else {
+                ContentView()
+                    .environmentObject(store)
+            }
+            #else
             ContentView()
                 .environmentObject(store)
+            #endif
         }
     }
 }
