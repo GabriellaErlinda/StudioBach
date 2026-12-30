@@ -10,6 +10,12 @@ import SwiftUI
 @main
 struct StudioApp: App {
     @StateObject private var store = ProjectStore()
+
+    init() {
+        StudioFonts.register()
+        StudioNavigationAppearance.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

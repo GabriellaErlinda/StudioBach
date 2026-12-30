@@ -8,30 +8,48 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var selectedTab = 0
-    
+    @StateObject private var router = AppRouter()
+
     var body: some View {
-        
-        TabView(selection: $selectedTab) {
-            NavigationStack {
+        ZStack {
+            tab(.record) {
                 RecordingSoundView()
-                    .studioNavbar()
+                    .studioNavbar(showsInfoButton: true)
             }
-            .tabItem {
-                Label("Record", systemImage: "microphone.fill")
-            }
-            .tag(0)
-            
-            NavigationStack {
+            tab(.projects) {
                 ProjectListView()
                     .studioNavbar()
             }
-            .tabItem {
-                Label("Projects", systemImage: "folder.fill")
-            }
-            .tag(1)
         }
-        .tint(Color(red: 0.6078431372549019, green: 0.6862745098039216, blue: 1))
+        .overlay(alignment: .bottom) {
+            StudioTabBar(selection: $router.selectedTab)
+                .padding(.bottom, 4)
+        }
+        .overlay {
+            if router.isInfoPresented {
+                InfoPopUpView(isPresented: $router.isInfoPresented)
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: router.isInfoPresented)
+        .environmentObject(router)
+        .tint(.white)
+        .preferredColorScheme(.dark)
+        // Fixed layouts stay readable up to this size.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// Both tabs stay alive so each keeps its navigation history, like a system TabView.
+    private func tab<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
+        let isActive = router.selectedTab == tab
+        return NavigationStack {
+            content()
+        }
+        .environment(\.isTabActive, isActive)
+        .opacity(isActive ? 1 : 0)
+        .allowsHitTesting(isActive)
+        .accessibilityHidden(!isActive)
     }
 }
 

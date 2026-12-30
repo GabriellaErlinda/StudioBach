@@ -7,50 +7,67 @@
 
 import SwiftUI
 
+/// Shared navigation bar: "BACH STUDIO" title, the system back button on pushed screens,
+/// and an optional info button that opens the app info card.
+///
+/// The back button is the system one, so it only appears on pushed screens (never on a tab's
+/// first screen) and the swipe-back gesture keeps working.
 struct StudioNavbar: ViewModifier {
-    @Environment(\.dismiss) var dismiss
-    @State private var showInfo = false
+    var showsInfoButton: Bool
+    @EnvironmentObject private var router: AppRouter
 
     func body(content: Content) -> some View {
         content
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            // Keeps content clear of the floating tab bar drawn by ContentView.
+            // Applied per screen because insets set outside a NavigationStack don't reach its screens.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear
+                    .frame(height: StudioTabBar.reservedHeight)
+                    .allowsHitTesting(false)
+            }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: { dismiss() }) {
-                        Image(systemName: "chevron.backward")
-                    }
-                }
                 ToolbarItem(placement: .principal) {
-                    Image("logo_inline")
-                        .resizable()
-                        .fontWeight(.bold)
-                        .frame(width: 120, height: 41)
+                    Text("BACH STUDIO")
+                        .font(.urbanist(20, .semibold, relativeTo: .headline))
+                        .tracking(0.5)
+                        .foregroundStyle(Theme.accentLight)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityLabel("Bach Studio")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: { showInfo = true }) {
-                        Image(systemName: "info")
+                if showsInfoButton {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            router.isInfoPresented = true
+                        } label: {
+                            Image(systemName: "info")
+                                .font(.system(size: 17, weight: .semibold))
+                        }
+                        .accessibilityLabel("About Bach Studio")
                     }
                 }
             }
-            .navigationBarBackButtonHidden(true)
-            .overlay {
-                if showInfo {
-                    // Dimmed backdrop — tap to dismiss
-                    Color.black.opacity(0.5)
-                        .ignoresSafeArea()
-                        .onTapGesture { withAnimation(.easeOut) { showInfo = false } }
+    }
+}
 
-                    // Centered card
-                    InfoPopUpView(isPresented: $showInfo)
-                        .padding(.horizontal, 40)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
-                }
-            }
-            .animation(.easeOut(duration: 0.2), value: showInfo)
+enum StudioNavigationAppearance {
+    /// Shows only the chevron on back buttons, without the "Back" text. Call once at launch.
+    static func configure() {
+        let back = UIBarButtonItemAppearance(style: .plain)
+        back.normal.titleTextAttributes = [.foregroundColor: UIColor.clear]
+        back.highlighted.titleTextAttributes = [.foregroundColor: UIColor.clear]
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.backButtonAppearance = back
+        UINavigationBar.appearance().standardAppearance = appearance
+        UINavigationBar.appearance().scrollEdgeAppearance = appearance
+        UINavigationBar.appearance().compactAppearance = appearance
     }
 }
 
 extension View {
-    func studioNavbar() -> some View {
-        self.modifier(StudioNavbar())
+    func studioNavbar(showsInfoButton: Bool = false) -> some View {
+        modifier(StudioNavbar(showsInfoButton: showsInfoButton))
     }
 }
